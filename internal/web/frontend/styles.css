@@ -27,6 +27,17 @@ html {
     padding: 10px 20px;
 }
 
+.attribution {
+    padding: 10px 0;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #cbd5e1;
+}
+
+.attribution a {
+    color: #bfdbfe;
+}
+
 header {
     /* Title and airport picker share one line to save vertical space; they wrap onto two
        only when the viewport is too narrow for both. */
