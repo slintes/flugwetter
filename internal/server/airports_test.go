@@ -324,7 +324,7 @@ func TestBuildAPIURL(t *testing.T) {
 	if want := "latitude=52.4575&longitude=7.1850"; !strings.Contains(url, want) {
 		t.Errorf("URL %q does not contain %q", url, want)
 	}
-	if !strings.Contains(url, "models=icon_seamless") || !strings.Contains(url, "wind_speed_unit=kn") {
+	if !strings.Contains(url, "models=best_match") || !strings.Contains(url, "wind_speed_unit=kn") {
 		t.Errorf("URL lost a required query parameter: %q", url)
 	}
 }

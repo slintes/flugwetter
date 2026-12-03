@@ -1,7 +1,6 @@
-// The reload decision, and how a model run is written.
+// The forecast reload decision and fetch-time label.
 //
-// The backend refetches when a tracked model changes. The frontend watches RUC's hourly
-// availability time rather than refetching the full forecast on every poll.
+// The frontend watches the server's cache generation, not an individual model run.
 //
 // Deliberately free of the DOM and of Chart.js, so internal/web/jstest/ can run it under
 // node --test -- the same rule viewport.js, barbs.js and time.js follow.
@@ -15,14 +14,22 @@ export function isKnownRun(run) {
     return typeof run === 'string' && run !== '' && run !== ZERO_TIME;
 }
 
-// shouldReload compares the RUC availability timestamp in the forecast to the latest one
-// reported by status. Initialization alone cannot detect a reissued run. If either side
-// is unknown, fall back to the clock rather than leave the forecast stale indefinitely.
-export function shouldReload(renderedRun, latestRun, ageMs, maxAgeMs) {
-    if (!isKnownRun(renderedRun) || !isKnownRun(latestRun)) {
-        return ageMs >= maxAgeMs;
+// Refresh on a new cache generation, and periodically even if status is unavailable.
+export function shouldReload(renderedRevision, latestRevision, ageMs, maxAgeMs) {
+    if (Number.isSafeInteger(renderedRevision) && Number.isSafeInteger(latestRevision)
+        && renderedRevision !== latestRevision) {
+        return true;
     }
-    return latestRun !== renderedRun;
+    // Also retry periodically when status is unavailable or the forecast is stale.
+    return ageMs >= maxAgeMs;
+}
+
+// A fetch time identifies the payload's age, not the age or provenance of its models.
+export function formatForecastTime(value) {
+    if (!isKnownRun(value)) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return `Forecast fetched ${date.toLocaleString()}`;
 }
 
 // shouldReloadPage decides whether the page itself is out of date -- a deployment happened
@@ -40,49 +47,4 @@ export function shouldReloadPage(loadedCommit, servedCommit) {
         return false;
     }
     return loadedCommit !== servedCommit;
-}
-
-// rucAvailability extracts the availability time stamped into a forecast, not the newest
-// initialization time: a different model can have the same or a newer initialization.
-export function rucAvailability(runs) {
-    if (!Array.isArray(runs)) return null;
-    const ruc = runs.find(run => run && run.model === 'icon_d2_ruc');
-    return ruc && isKnownRun(ruc.available_at) ? ruc.available_at : null;
-}
-
-// latestModelRun is the UI's summary of the newest tracked initialization. The blended
-// forecast can contain other models and older runs, especially further into the future.
-export function latestModelRun(runs) {
-    if (!Array.isArray(runs) || runs.length === 0) {
-        return null;
-    }
-
-    let latest = null;
-    for (const run of runs) {
-        if (!run || !isKnownRun(run.initialized_at)) {
-            continue;
-        }
-        if (latest === null || run.initialized_at > latest) {
-            latest = run.initialized_at;
-        }
-    }
-    return latest;
-}
-
-// formatModelRun renders the label. UTC rather than local time on purpose: model runs are
-// named by their UTC hour everywhere they are discussed, and 06Z read as 08:00 local is a
-// forecast that looks two hours fresher than it is.
-export function formatModelRun(run) {
-    if (!isKnownRun(run)) {
-        return '';
-    }
-
-    const at = new Date(run);
-    if (Number.isNaN(at.getTime())) {
-        return '';
-    }
-
-    const hh = String(at.getUTCHours()).padStart(2, '0');
-    const mm = String(at.getUTCMinutes()).padStart(2, '0');
-    return `Model run ${hh}:${mm} UTC`;
 }

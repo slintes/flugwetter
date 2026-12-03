@@ -89,6 +89,66 @@ func TestGoldenFixture_EveryHourlyFieldBinds(t *testing.T) {
 	}
 }
 
+// TestBestMatchFixture checks the real best_match schema and rejects missing scoring inputs
+// before JSON null can silently decode to zero. Nullable visibility and probability remain safe.
+func TestBestMatchFixture(t *testing.T) {
+	body, err := os.ReadFile("testdata/openmeteo_best_match_edwn.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateWeatherInputs(body); err != nil {
+		t.Fatalf("real best_match fixture rejected: %v", err)
+	}
+	var decoded WeatherAPIResponse
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	hourly := reflect.ValueOf(decoded.Hourly)
+	for i := 0; i < hourly.NumField(); i++ {
+		if field := hourly.Field(i); field.Kind() == reflect.Slice && field.Len() != goldenFixtureHours {
+			t.Errorf("best_match field %s decoded %d values, want %d", hourly.Type().Field(i).Name, field.Len(), goldenFixtureHours)
+		}
+	}
+	stubDayLightByDate(t)
+	processed := processWeatherData(context.Background(), &decoded, testAirport)
+	if len(processed.CloudData) != 24 || len(processed.VfrData) != 24 || processed.CloudData[0].Visibility == nil {
+		t.Fatalf("incomplete processed best_match forecast: %d clouds, %d VFR points", len(processed.CloudData), len(processed.VfrData))
+	}
+	var response struct {
+		Hourly map[string]json.RawMessage `json:"hourly"`
+	}
+	if err := json.Unmarshal(body, &response); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"temperature_2m", "wind_speed_10m", "cloud_cover_950hPa", "geopotential_height_925hPa"} {
+		t.Run(field, func(t *testing.T) {
+			var samples []json.RawMessage
+			if err := json.Unmarshal(response.Hourly[field], &samples); err != nil {
+				t.Fatal(err)
+			}
+			original := response.Hourly[field]
+			samples[0] = json.RawMessage("null")
+			response.Hourly[field], _ = json.Marshal(samples)
+			modified, _ := json.Marshal(response)
+			response.Hourly[field] = original
+			if err := validateWeatherInputs(modified); err == nil {
+				t.Errorf("null %s was accepted", field)
+			}
+		})
+	}
+	response.Hourly["visibility"] = json.RawMessage("null")
+	response.Hourly["precipitation_probability"] = json.RawMessage("null")
+	modified, _ := json.Marshal(response)
+	if err := validateWeatherInputs(modified); err != nil {
+		t.Errorf("nullable fields rejected: %v", err)
+	}
+	delete(response.Hourly, "wind_speed_10m")
+	modified, _ = json.Marshal(response)
+	if err := validateWeatherInputs(modified); err == nil {
+		t.Error("missing series accepted")
+	}
+}
+
 // TestGoldenFixture_ProcessesToKnownValues pins the conversions that sit between the
 // upstream response and the wire format: metres to feet, metres to kilometres, the
 // coverage filter, the cloud base rule and the crosswind component.

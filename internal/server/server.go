@@ -25,6 +25,8 @@ type ProcessedWeatherData struct {
 	// GeneratedAt is when this payload was built from an upstream response. It doubles as
 	// the cache entry's timestamp, so the two can never disagree.
 	GeneratedAt time.Time `json:"generated_at"`
+	// ForecastRevision changes whenever a successful scheduled refresh invalidates caches.
+	ForecastRevision uint64 `json:"forecast_revision"`
 	// Stale is true when upstream was unreachable and an expired cache entry was served
 	// instead. The frontend must say so: silently presenting old weather as current is the
 	// one failure a flight-planning tool cannot afford.
@@ -88,7 +90,7 @@ type ModelRun struct {
 	// InitializedAt is the model's reference time -- the hour its observations describe.
 	InitializedAt time.Time `json:"initialized_at"`
 	// AvailableAt is when that run reached the API, typically an hour or more after it was
-	// initialized. This is what the poller compares; InitializedAt is what the UI shows.
+	// initialized. This is what the poller compares.
 	AvailableAt time.Time `json:"available_at"`
 }
 
@@ -400,15 +402,15 @@ func getConfig(w http.ResponseWriter, r *http.Request) {
 type StatusResponse struct {
 	// LatestInitializedAt summarizes the newest tracked model initialization time.
 	LatestInitializedAt time.Time `json:"latest_initialized_at"`
-	// RucAvailableAt is zero when the latest RUC metadata poll failed. The browser
-	// compares it with the RUC run in its forecast, falling back to a timer if unknown.
+	// RucAvailableAt is zero when the latest RUC metadata poll failed. It reports
+	// tracked ICON metadata, not necessarily the provenance of the best_match forecast.
 	RucAvailableAt time.Time `json:"ruc_available_at"`
-	// GeneratedAt is when the default airport's cached payload was built. Informational:
-	// the reload decision keys off RucAvailableAt.
+	// GeneratedAt is when the default airport's cached payload was built.
 	GeneratedAt time.Time `json:"generated_at"`
+	// ForecastRevision identifies the current cache generation across all airports.
+	ForecastRevision uint64 `json:"forecast_revision"`
 	// ModelRunsDegraded reports that run detection has stopped working, so refreshes have
-	// fallen back to the backstop TTL. Surfaced in the page rather than only logged: a
-	// silent fallback is one that runs for months before anyone notices.
+	// fallen back to periodic refreshes. Surfaced in the page rather than only logged.
 	ModelRunsDegraded bool `json:"model_runs_degraded"`
 	// Commit is the running binary's, so an already-open page can notice it is running
 	// frontend code this server no longer serves. /api/config carries the full BuildInfo
@@ -423,7 +425,11 @@ func getStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
 	_, degraded := modelRuns.snapshot()
+	cache.mutex.RLock()
+	revision := cache.epoch
+	cache.mutex.RUnlock()
 	status := StatusResponse{
+		ForecastRevision:  revision,
 		RucAvailableAt:    modelRuns.rucAvailability(),
 		ModelRunsDegraded: degraded,
 		Commit:            buildInfo().Commit,

@@ -208,10 +208,8 @@ var (
 	cache = &WeatherCache{
 		entries: make(map[string]*cacheEntry),
 	}
-	// The backstop, not the schedule. What normally refreshes the forecast is a model
-	// announcing a new run (see modelruns.go); this only decides how long an entry may
-	// live when that mechanism is unavailable, so it is set by how stale a forecast may
-	// quietly get, not by how often the data changes.
+	// The maximum cache age also drives periodic default refreshes: best_match may
+	// change when a model outside the tracked ICON sources updates.
 	cacheDuration = time.Hour
 	// apiURLTemplate takes latitude and longitude; everything else about the query is
 	// identical for every airport.
@@ -227,7 +225,7 @@ var (
 	//
 	// Note the reverse also holds: a variable removed from this query while its field stays
 	// declared makes TestGoldenFixture_EveryHourlyFieldBinds fail, which is the point.
-	apiURLTemplate = "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&hourly=precipitation_probability,pressure_msl,cloud_cover_low,cloud_cover,cloud_cover_mid,cloud_cover_high,temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,weather_code,visibility,wind_speed_10m,wind_speed_80m,wind_direction_10m,wind_direction_80m,wind_gusts_10m,cloud_cover_1000hPa,cloud_cover_975hPa,cloud_cover_950hPa,cloud_cover_925hPa,cloud_cover_900hPa,cloud_cover_850hPa,cloud_cover_800hPa,cloud_cover_700hPa,cloud_cover_600hPa,cloud_cover_500hPa,cloud_cover_400hPa,cloud_cover_300hPa,cloud_cover_200hPa,cloud_cover_250hPa,cloud_cover_150hPa,cloud_cover_100hPa,cloud_cover_70hPa,cloud_cover_50hPa,cloud_cover_30hPa,wind_speed_1000hPa,wind_speed_975hPa,wind_speed_950hPa,wind_speed_925hPa,wind_speed_900hPa,wind_speed_850hPa,wind_speed_800hPa,wind_speed_700hPa,wind_speed_600hPa,wind_direction_600hPa,wind_direction_700hPa,wind_direction_800hPa,wind_direction_850hPa,wind_direction_900hPa,wind_direction_925hPa,wind_direction_950hPa,wind_direction_975hPa,wind_direction_1000hPa,geopotential_height_1000hPa,geopotential_height_975hPa,geopotential_height_950hPa,geopotential_height_925hPa,geopotential_height_900hPa,geopotential_height_850hPa,geopotential_height_800hPa,geopotential_height_700hPa,geopotential_height_600hPa,geopotential_height_500hPa,geopotential_height_400hPa,geopotential_height_300hPa,geopotential_height_250hPa,geopotential_height_200hPa,geopotential_height_150hPa,geopotential_height_100hPa,geopotential_height_70hPa,geopotential_height_50hPa,geopotential_height_30hPa&models=icon_seamless&timezone=GMT&wind_speed_unit=kn"
+	apiURLTemplate = "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&hourly=precipitation_probability,pressure_msl,cloud_cover_low,cloud_cover,cloud_cover_mid,cloud_cover_high,temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,weather_code,visibility,wind_speed_10m,wind_speed_80m,wind_direction_10m,wind_direction_80m,wind_gusts_10m,cloud_cover_1000hPa,cloud_cover_975hPa,cloud_cover_950hPa,cloud_cover_925hPa,cloud_cover_900hPa,cloud_cover_850hPa,cloud_cover_800hPa,cloud_cover_700hPa,cloud_cover_600hPa,cloud_cover_500hPa,cloud_cover_400hPa,cloud_cover_300hPa,cloud_cover_200hPa,cloud_cover_250hPa,cloud_cover_150hPa,cloud_cover_100hPa,cloud_cover_70hPa,cloud_cover_50hPa,cloud_cover_30hPa,wind_speed_1000hPa,wind_speed_975hPa,wind_speed_950hPa,wind_speed_925hPa,wind_speed_900hPa,wind_speed_850hPa,wind_speed_800hPa,wind_speed_700hPa,wind_speed_600hPa,wind_direction_600hPa,wind_direction_700hPa,wind_direction_800hPa,wind_direction_850hPa,wind_direction_900hPa,wind_direction_925hPa,wind_direction_950hPa,wind_direction_975hPa,wind_direction_1000hPa,geopotential_height_1000hPa,geopotential_height_975hPa,geopotential_height_950hPa,geopotential_height_925hPa,geopotential_height_900hPa,geopotential_height_850hPa,geopotential_height_800hPa,geopotential_height_700hPa,geopotential_height_600hPa,geopotential_height_500hPa,geopotential_height_400hPa,geopotential_height_300hPa,geopotential_height_250hPa,geopotential_height_200hPa,geopotential_height_150hPa,geopotential_height_100hPa,geopotential_height_70hPa,geopotential_height_50hPa,geopotential_height_30hPa&models=best_match&timezone=GMT&wind_speed_unit=kn"
 )
 
 // buildAPIURL returns the Open-Meteo query for one airport.
@@ -348,6 +346,7 @@ func fetchAndCacheWeatherDataOnce(ctx context.Context, airport Airport) (*Proces
 		return entry.data, nil
 	}
 
+	processedData.ForecastRevision = cache.epoch
 	cache.entries[airport.Identifier] = &cacheEntry{
 		data:      processedData,
 		timestamp: processedData.GeneratedAt,
@@ -374,6 +373,7 @@ func refreshDefaultForecast(ctx context.Context) error {
 	defer cache.mutex.Unlock()
 	clear(cache.entries)
 	cache.epoch++
+	data.ForecastRevision = cache.epoch
 	cache.entries[defaultAirport.Identifier] = &cacheEntry{data: data, timestamp: data.GeneratedAt}
 	slog.Info("cached weather data", "airport", defaultAirport.Identifier, "points", len(data.TemperatureData))
 	return nil
@@ -390,12 +390,51 @@ func fetchWeather(ctx context.Context, airport Airport) (*ProcessedWeatherData, 
 		return nil, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
 
+	if err := validateWeatherInputs(body); err != nil {
+		return nil, fmt.Errorf("invalid forecast data: %w", err)
+	}
 	var apiResponse WeatherAPIResponse
 	if err := json.Unmarshal(body, &apiResponse); err != nil {
 		return nil, fmt.Errorf("failed to parse API response: %w", err)
 	}
 
 	return processWeatherData(ctx, &apiResponse, airport), nil
+}
+
+// validateWeatherInputs rejects incomplete inputs used by the charts and VFR score.
+// Decoding JSON null into []int or []float64 otherwise silently turns unknown into zero.
+// Visibility and precipitation probability are nullable and handled separately.
+func validateWeatherInputs(body []byte) error {
+	var response struct {
+		Hourly map[string]json.RawMessage `json:"hourly"`
+	}
+	if err := json.Unmarshal(body, &response); err != nil {
+		return err
+	}
+	var times []string
+	if err := json.Unmarshal(response.Hourly["time"], &times); err != nil || len(times) == 0 {
+		return fmt.Errorf("missing or invalid hourly times")
+	}
+	fields := []string{"temperature_2m", "dew_point_2m", "precipitation", "weather_code",
+		"wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "wind_speed_80m", "wind_direction_80m"}
+	for _, level := range []int{1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150, 100, 70, 50, 30} {
+		fields = append(fields, fmt.Sprintf("cloud_cover_%dhPa", level), fmt.Sprintf("geopotential_height_%dhPa", level))
+	}
+	for _, level := range []int{975, 950, 925, 800, 600} {
+		fields = append(fields, fmt.Sprintf("wind_speed_%dhPa", level), fmt.Sprintf("wind_direction_%dhPa", level))
+	}
+	for _, field := range fields {
+		var values []json.RawMessage
+		if err := json.Unmarshal(response.Hourly[field], &values); err != nil || len(values) != len(times) {
+			return fmt.Errorf("missing or incomplete %s", field)
+		}
+		for i, value := range values {
+			if string(value) == "null" {
+				return fmt.Errorf("missing %s at %s", field, times[i])
+			}
+		}
+	}
+	return nil
 }
 
 // hourTime parses one of Open-Meteo's naive-UTC hourly timestamps ("2026-08-03T12:00").

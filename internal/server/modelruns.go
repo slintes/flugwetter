@@ -19,9 +19,8 @@ import (
 // ten minutes after availability because its redundant servers synchronize asynchronously.
 // A failed poll retains the last known runs and the cache backstop remains available.
 
-// Tracked models behind `models=icon_seamless`. RUC supplies the near term, D2 extends
-// it, and EU and global cover the tail. Open-Meteo also uses other datasets; these run
-// times are a useful summary, not complete provenance for each forecast value.
+// ICON metadata supplies early refresh triggers. best_match can use other models too,
+// so their absence here must not prevent periodic refreshes or imply provenance.
 var modelRunSources = []struct {
 	name string // as reported to the frontend
 	url  string
@@ -75,8 +74,7 @@ var modelRuns = &modelRunTracker{}
 // snapshot returns the known runs and whether run detection is currently degraded.
 //
 // Degraded means two consecutive total failures or RUC failures, not one transient error.
-// A single RUC failure still makes its availability unknown to the browser, activating the
-// fallback without immediately raising a visible warning.
+// Periodic refreshes continue even when tracked metadata is unavailable.
 // The runs are cloned, not returned directly. A slice is a header over shared storage, so
 // handing out t.runs would let any later in-place write -- t.runs[i] = x, or an append that
 // fits in the existing capacity -- rewrite the run times inside payloads that were already
@@ -164,8 +162,8 @@ func (t *modelRunTracker) nextRefresh(now time.Time) (time.Time, bool) {
 // was not there before.
 //
 // A partial failure is still worth acting on: if D2 has a new run and EU is unreachable,
-// the forecast has changed and should be refetched. Repeated RUC failures also degrade the
-// tracker because the browser relies on that source for timely reloads.
+// refresh early. Repeated RUC failures also degrade the tracker because timely detection
+// of ICON updates is impaired.
 func (t *modelRunTracker) poll(ctx context.Context) (changed bool) {
 	fetched := make([]ModelRun, 0, len(modelRunSources))
 	var failures int
@@ -270,6 +268,13 @@ func fetchModelRunMeta(ctx context.Context, url string) (*modelRunMeta, error) {
 	return &meta, nil
 }
 
+// periodicRefreshDue bounds how old a default forecast can get even if a best_match
+// contributor outside the tracked ICON models has updated.
+func periodicRefreshDue(now time.Time) bool {
+	entry, ok := cachedEntry(defaultAirport.Identifier)
+	return !ok || !now.Before(entry.timestamp.Add(cacheDuration))
+}
+
 // watchModelRuns polls independently of the one-shot refresh timer. A failed refresh
 // retains the old cache and is retried after modelRunRetryDelay, without a busy loop.
 func watchModelRuns(ctx context.Context) {
@@ -300,6 +305,17 @@ func watchModelRuns(ctx context.Context) {
 				}
 			}
 			pollModelRunsOnce(ctx)
+			// Run the time backstop even while ICON metadata is healthy: best_match may
+			// have changed because of another model. A failed refresh retries on the
+			// next poll, while the last usable cache remains available.
+			if now := time.Now(); !now.Before(retryAfter) && periodicRefreshDue(now) {
+				if err := runScheduledRefresh(ctx); err != nil {
+					slog.Warn("periodic forecast refresh failed", "error", redactedError(err))
+					retryAfter = now.Add(modelRunRetryDelay)
+				} else {
+					retryAfter = time.Time{}
+				}
+			}
 		case <-timer.C:
 			if err := runScheduledRefresh(ctx); err != nil {
 				slog.Warn("scheduled forecast refresh failed", "error", redactedError(err))

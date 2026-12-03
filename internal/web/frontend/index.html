@@ -36,9 +36,7 @@
                 <button type="button" data-hours="48">48h</button>
                 <button type="button" data-hours="72">72h</button>
                 <button type="button" data-hours="all">All</button>
-                <!-- When the weather model behind the forecast last ran, which is the
-                     forecast's own age. Filled in by updateModelRunLabel; hidden until
-                     there is a run to name. -->
+                <!-- When this forecast was fetched; best_match has no single model run. -->
                 <span class="model-run" id="modelRun" hidden></span>
                 <!-- The running build. Kept honest by the status poll: a server on a
                      different commit reloads the page, so what is shown here is what is
@@ -61,8 +59,8 @@
                     mean an area is inactive. Check the DFS briefing, AIP and NOTAM before flying.
                 </p>
                 <p class="degraded" id="degradedMessage" hidden>
-                    Cannot reach the weather model schedule, so new forecasts may take up to
-                    an hour to appear. The data shown is still valid.
+                    Cannot reach the ICON model schedule. Forecasts still refresh periodically,
+                    but may take longer to reflect new model runs.
                 </p>
             </div>
 

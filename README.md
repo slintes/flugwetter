@@ -92,15 +92,16 @@ tests sit outside `frontend/` for the same reason: that directory is embedded wh
 
 ## Data sources
 
-- **[Open-Meteo](https://open-meteo.com/)** — hourly forecast, `icon_seamless`, 18 pressure
-  levels. Cached per airport; the backend polls tracked model metadata every 5 minutes and
-  schedules a refresh for 10 minutes after a new run becomes available, allowing time for
-  Open-Meteo's servers to synchronize. ICON-D2 RUC updates hourly, ICON-D2 and ICON-EU every
-  3 hours, and ICON global every 6. The browser checks RUC availability every 5 minutes
-  and falls back to a timer if it is unavailable. The displayed run time is the newest
-  tracked initialization, not provenance for every value in the blended forecast; other
-  contributing datasets are not yet tracked. When run detection fails the page warns, and
-  when Open-Meteo is unreachable an expired cached forecast is flagged `stale`.
+- **[Open-Meteo](https://open-meteo.com/)** — hourly `best_match` forecast and pressure
+  levels. Open-Meteo selects models by location, variable and forecast hour; visibility and
+  other values do not necessarily come from the same model or run. The displayed time is
+  when the forecast was fetched, not a model run or a guarantee of upstream freshness.
+  Forecasts are cached per airport. ICON metadata is polled every 5 minutes and can trigger
+  an early refresh after a 10-minute synchronization delay; a periodic refresh after one hour
+  also picks up changes in other models. The browser polls for successful cache revisions.
+  When run detection fails the page warns; if an upstream request fails or has missing
+  scoring inputs, an expired cached forecast is flagged `stale` instead of treating missing
+  values as clear weather.
 - **[sunrise-sunset.org](https://sunrise-sunset.org/)** — daylight and civil twilight, one
   lookup per date.
 - **[OpenStreetMap](https://www.openstreetmap.org/)** and optionally

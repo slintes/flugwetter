@@ -113,6 +113,25 @@ func TestModelRuns_RucAvailabilityChangeTriggersRefreshEvenWithSameInitializatio
 	}
 }
 
+func TestPeriodicRefreshDue(t *testing.T) {
+	withTestAirports(t)
+	cache.invalidateAll()
+	t.Cleanup(cache.invalidateAll)
+	now := time.Now()
+	if !periodicRefreshDue(now) {
+		t.Fatal("cold cache should refresh")
+	}
+	cache.mutex.Lock()
+	cache.entries[defaultAirport.Identifier] = &cacheEntry{data: &ProcessedWeatherData{}, timestamp: now}
+	cache.mutex.Unlock()
+	if periodicRefreshDue(now.Add(cacheDuration - time.Second)) {
+		t.Fatal("fresh cache should not refresh")
+	}
+	if !periodicRefreshDue(now.Add(cacheDuration)) {
+		t.Fatal("expired cache should refresh even with unchanged ICON runs")
+	}
+}
+
 func TestScheduledRefresh_WaitsAndPublishesOnlyAfterSuccess(t *testing.T) {
 	withTestAirports(t)
 	now := time.Now().Truncate(time.Second)
@@ -162,8 +181,17 @@ func TestScheduledRefresh_WaitsAndPublishesOnlyAfterSuccess(t *testing.T) {
 	// untouched; the next attempt succeeds and atomically invalidates the other airport.
 	rucAvailable = now.Add(-modelRunSettleDelay - time.Second).Unix()
 	modelRuns.poll(context.Background())
+	cache.mutex.RLock()
+	beforeRevision := cache.epoch
+	cache.mutex.RUnlock()
 	if err := refreshDefaultForecast(context.Background()); err == nil {
 		t.Fatal("expected refresh failure")
+	}
+	cache.mutex.RLock()
+	failedRevision := cache.epoch
+	cache.mutex.RUnlock()
+	if failedRevision != beforeRevision {
+		t.Fatal("failed refresh changed revision")
 	}
 	if _, ok := cachedEntry("EDWG"); !ok {
 		t.Fatal("failed refresh discarded cached data")
@@ -177,6 +205,10 @@ func TestScheduledRefresh_WaitsAndPublishesOnlyAfterSuccess(t *testing.T) {
 	}
 	if fetches != 2 {
 		t.Fatalf("fetches = %d, want 2", fetches)
+	}
+	entry, ok := cachedEntry(defaultAirport.Identifier)
+	if !ok || entry.data.ForecastRevision != beforeRevision+1 {
+		t.Fatalf("successful refresh did not publish new cache revision: %+v", entry)
 	}
 	if _, ok := cachedEntry("EDWG"); ok {
 		t.Error("successful refresh must invalidate other airports")

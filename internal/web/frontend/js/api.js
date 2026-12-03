@@ -5,15 +5,15 @@ import { applyInitialZoomOnce } from './panzoom.js';
 import { getAppConfig, getCurrentAirportId, isHomeAirport } from './airports.js';
 import { toEpochMs } from './time.js';
 import { VFR_BADGE_Y_FRACTION } from './viewport.js';
-import { shouldReload, shouldReloadPage, latestModelRun, rucAvailability, formatModelRun } from './status.js';
+import { shouldReload, shouldReloadPage, formatForecastTime } from './status.js';
 import { setBands } from './bands.js';
 import { loadRestrictions, restrictionsUnavailable, windowsFor, HOME_AREA } from './restrictions.js';
 
 // When the data on screen was last replaced.
 let lastLoadedAt = Date.now();
 
-// RUC availability stamped into the forecast on screen, compared with /api/status.
-let renderedRucAvailability = null;
+// Cache generation stamped into the forecast on screen, compared with /api/status.
+let renderedForecastRevision = null;
 
 // Forecast loading and model-run detection have independent failure states.
 // EDR availability is read separately from the restrictions cache.
@@ -138,13 +138,12 @@ function forecastSpan(points) {
     return Number.isFinite(from) ? { from, to } : { from: NaN, to: NaN };
 }
 
-// The newest tracked model initialization is a summary of the blended forecast, not a
-// guarantee about the run behind every value. generated_at instead says when we fetched it.
+// best_match has no per-value run provenance; show when this payload was fetched.
 function updateModelRunLabel(data) {
-    renderedRucAvailability = rucAvailability(data.model_runs);
+    renderedForecastRevision = data.forecast_revision;
 
     const element = document.getElementById('modelRun');
-    const label = formatModelRun(latestModelRun(data.model_runs));
+    const label = formatForecastTime(data.generated_at);
     element.textContent = label;
     element.hidden = label === '';
 }
@@ -224,15 +223,12 @@ export function updateCharts(data) {
             });
         }
 
-        // The visibility is already in kilometers.
-        // `null` means the model had no value; 0 means dense fog. Both are falsy, so a
-        // truthiness test here silently dropped the worst weather in the forecast.
-        if (timePoint.visibility != null) {
-            visibilityData.push({
-                x: timeValue,
-                y: timePoint.visibility
-            });
-        }
+        // Preserve nulls as chart gaps, rather than interpolating across missing hours.
+        // Zero is a valid visibility in dense fog, not a missing value.
+        visibilityData.push({
+            x: timeValue,
+            y: timePoint.visibility ?? null
+        });
 
         // The cloud base, as a flight level. Same trap: FL0 is a ceiling below 100ft,
         // not a missing reading.
@@ -340,8 +336,7 @@ export function updateCharts(data) {
 // Ask frequently enough to pick up the hourly RUC run without polling the full forecast.
 export const STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
-// The clock fallback, used only when run times are unknown on one side or the other. This
-// is what the refresh interval used to be unconditionally.
+// Periodically retry even when status is unavailable or the last response was stale.
 export const MAX_AGE_MS = 15 * 60 * 1000;
 
 // Set once a page reload has been asked for, so a server that flaps between two builds --
@@ -349,8 +344,8 @@ export const MAX_AGE_MS = 15 * 60 * 1000;
 // loop. At most one reload per page load; the reloaded page reads the new commit and agrees.
 let pageReloadRequested = false;
 
-// checkForNewData reloads when RUC availability changes, or on the clock fallback when
-// RUC metadata is unavailable. A failed status request also takes the fallback path.
+// checkForNewData reloads when a forecast refresh changes the cache generation, or on
+// the clock fallback when status is unavailable or the on-screen data has aged.
 export async function checkForNewData() {
     let status = null;
     try {
@@ -374,8 +369,8 @@ export async function checkForNewData() {
         return;
     }
 
-    const latest = status ? status.ruc_available_at : null;
-    if (shouldReload(renderedRucAvailability, latest, Date.now() - lastLoadedAt, MAX_AGE_MS)) {
+    const latest = status ? status.forecast_revision : null;
+    if (shouldReload(renderedForecastRevision, latest, Date.now() - lastLoadedAt, MAX_AGE_MS)) {
         await loadWeatherData();
     }
 }
