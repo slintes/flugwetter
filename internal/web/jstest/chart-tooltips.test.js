@@ -18,6 +18,7 @@ globalThis.Chart = class {
     static register() {}
     constructor(ctx, config) {
         this.options = config.options;
+        this.data = config.data;
     }
 };
 globalThis.Image = class {};
@@ -46,6 +47,16 @@ test('all tooltips retain their labels and share the local timestamp title', () 
         assert.equal(typeof callbacks.label, 'function');
     }
     assert.equal(charts.vfr.options.plugins.tooltip.displayColors, false);
+});
+
+test('unknown precipitation probability is not displayed or shaded as zero', () => {
+    const bar = charts.temperature.data.datasets[2];
+    const label = charts.temperature.options.plugins.tooltip.callbacks.label;
+    const context = probability => ({ dataset: bar, raw: { y: 1, precipitationProbability: probability } });
+    assert.equal(bar.backgroundColor(context(null)), 'rgba(9, 132, 227, 0.5)');
+    assert.equal(bar.backgroundColor(context(0)), 'rgba(9, 132, 227, 0.2)');
+    assert.equal(label(context(null)), 'Precipitation: 1.0 mm, Probability: unknown');
+    assert.equal(label(context(0)), 'Precipitation: 1.0 mm, Probability: 0%');
 });
 
 test('each chart gets its own mutable animation options', () => {

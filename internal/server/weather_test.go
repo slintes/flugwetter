@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -130,13 +131,57 @@ func hourlyFixture(times []string) *WeatherAPIResponse {
 	r.Hourly.Temperature2m = zerosF
 	r.Hourly.DewPoint2m = zerosF
 	r.Hourly.Precipitation = zerosF
-	r.Hourly.PrecipitationProbability = zerosI
+	r.Hourly.PrecipitationProbability = make([]*int, n)
+	for i := range r.Hourly.PrecipitationProbability {
+		r.Hourly.PrecipitationProbability[i] = ptrInt(0)
+	}
 	r.Hourly.WeatherCode = zerosI
 	r.Hourly.Visibility = visibility
 	r.Hourly.WindSpeed10m = zerosF
 	r.Hourly.WindGusts10m = zerosF
 	r.Hourly.WindDirection10m = zerosI
 	return r
+}
+
+func TestProcessWeatherData_MissingPrecipitationProbability(t *testing.T) {
+	stubDayLight(t)
+	times := []string{"2026-08-03T10:00", "2026-08-03T11:00", "2026-08-03T12:00", "2026-08-03T13:00"}
+	fixture := hourlyFixture(times)
+	fixture.Hourly.Precipitation = []float64{3.2, 3.2, 3.2, 3.2}
+	if err := json.Unmarshal([]byte(`{"hourly":{"precipitation_probability":[null,0,100]}}`), fixture); err != nil {
+		t.Fatal(err)
+	}
+	got := processWeatherData(context.Background(), fixture, testAirport)
+	if len(got.TemperatureData) != len(times) {
+		t.Fatalf("temperature rows = %d, want %d", len(got.TemperatureData), len(times))
+	}
+	for i, want := range []*int{nil, ptrInt(0), ptrInt(100), nil} {
+		p := got.TemperatureData[i].PrecipitationProbability
+		if (p == nil) != (want == nil) || (p != nil && *p != *want) {
+			t.Errorf("hour %d: probability = %v, want %v", i, p, want)
+		}
+	}
+	encoded, err := json.Marshal(got.TemperatureData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"precipitation_probability":null`) || !strings.Contains(string(encoded), `"precipitation_probability":0`) {
+		t.Errorf("wire data must distinguish null and zero: %s", encoded)
+	}
+	var rain [4]*VfrFactor
+	for i, point := range got.VfrData {
+		for j := range point.Factors {
+			if point.Factors[j].Factor == "precipitation" {
+				rain[i] = &point.Factors[j]
+			}
+		}
+	}
+	if rain[0] == nil || rain[2] == nil || rain[3] == nil {
+		t.Fatalf("missing or 100%% probability must not discount precipitation: %+v", rain)
+	}
+	if rain[0].Scale != nil || rain[3].Scale != nil || rain[0].Severity != rain[2].Severity || rain[3].Severity != rain[2].Severity {
+		t.Errorf("unknown probability must use full precipitation without a scale: %+v", rain)
+	}
 }
 
 func TestProcessWeatherData_CalmHourKeepsWindRow(t *testing.T) {
@@ -270,7 +315,7 @@ func TestProcessWeatherData_ScaledFactorReachesTheWireFormat(t *testing.T) {
 
 	fixture := hourlyFixture([]string{"2026-08-03T12:00"})
 	fixture.Hourly.Precipitation = []float64{3.2}
-	fixture.Hourly.PrecipitationProbability = []int{88}
+	fixture.Hourly.PrecipitationProbability = []*int{ptrInt(88)}
 
 	got := processWeatherData(context.Background(), fixture, testAirport)
 

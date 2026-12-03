@@ -166,7 +166,7 @@ type conditions struct {
 
 	temperature              float64
 	precipitation            float64
-	precipitationProbability int
+	precipitationProbability *int
 }
 
 // Daylight is an ordinal rather than a measurement: the twilight boundaries move with the
@@ -286,7 +286,10 @@ var vfrLimits = []factor{
 			name: "probability",
 			unit: "%",
 			by: func(c conditions) (float64, bool) {
-				return float64(c.precipitationProbability), true
+				if c.precipitationProbability == nil {
+					return 0, false
+				}
+				return float64(*c.precipitationProbability), true
 			},
 			points: []scalePoint{
 				{0, 0.1},

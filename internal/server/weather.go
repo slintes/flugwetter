@@ -110,7 +110,7 @@ type WeatherAPIResponse struct {
 		Time                     []string   `json:"time"`
 		Temperature2m            []float64  `json:"temperature_2m"`
 		DewPoint2m               []float64  `json:"dew_point_2m"`
-		PrecipitationProbability []int      `json:"precipitation_probability"`
+		PrecipitationProbability []*int     `json:"precipitation_probability"`
 		CloudCoverLow            []int      `json:"cloud_cover_low"`
 		CloudCover               []int      `json:"cloud_cover"`
 		CloudCoverMid            []int      `json:"cloud_cover_mid"`
@@ -626,13 +626,17 @@ func processWeatherData(ctx context.Context, apiResponse *WeatherAPIResponse, ai
 
 		// Add temperature data
 		tempPoint := TemperaturePoint{}
-		if i < len(apiResponse.Hourly.Temperature2m) && i < len(apiResponse.Hourly.DewPoint2m) && i < len(apiResponse.Hourly.Precipitation) && i < len(apiResponse.Hourly.PrecipitationProbability) {
+		if i < len(apiResponse.Hourly.Temperature2m) && i < len(apiResponse.Hourly.DewPoint2m) && i < len(apiResponse.Hourly.Precipitation) {
+			var probability *int
+			if i < len(apiResponse.Hourly.PrecipitationProbability) {
+				probability = apiResponse.Hourly.PrecipitationProbability[i]
+			}
 			tempPoint = TemperaturePoint{
 				Time:                     timeStr,
 				Temperature:              apiResponse.Hourly.Temperature2m[i],
 				DewPoint:                 apiResponse.Hourly.DewPoint2m[i],
 				Precipitation:            apiResponse.Hourly.Precipitation[i],
-				PrecipitationProbability: apiResponse.Hourly.PrecipitationProbability[i],
+				PrecipitationProbability: probability,
 			}
 			processed.TemperatureData = append(processed.TemperatureData, tempPoint)
 		}

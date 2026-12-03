@@ -182,7 +182,7 @@ export function initializeCharts() {
                 data: [],
                 type: 'bar',
                 backgroundColor: function(ctx) {
-                    if (ctx.raw && ctx.raw.precipitationProbability !== undefined) {
+                    if (ctx.raw && ctx.raw.precipitationProbability != null) {
                         const probability = ctx.raw.precipitationProbability / 100;
                         const alpha = Math.max(0.2, probability);
                         return `rgba(9, 132, 227, ${alpha})`;
@@ -286,8 +286,10 @@ export function initializeCharts() {
                                 return `Dew Point: ${point.y.toFixed(1)}°C`;
                             } else if (context.dataset.label === 'Precipitation (mm)') {
                                 let result = `Precipitation: ${point.y.toFixed(1)} mm`;
-                                if (point.precipitationProbability !== undefined) {
+                                if (point.precipitationProbability != null) {
                                     result += `, Probability: ${point.precipitationProbability}%`;
+                                } else {
+                                    result += ', Probability: unknown';
                                 }
                                 return result;
                             } else if (context.dataset.label === 'Precipitation Probability (%)') {

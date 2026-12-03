@@ -375,14 +375,14 @@ func TestScoreVFR_Calibration(t *testing.T) {
 			// goes (0.1, never a full discount to nothing), so 2mm/h reads as barely
 			// non-perfect rather than as the 2mm/h it might never become.
 			name:       "2mm/h at 0 percent is barely good",
-			with:       func(c conditions) conditions { c.precipitation, c.precipitationProbability = 2, 0; return c },
+			with:       func(c conditions) conditions { c.precipitation, c.precipitationProbability = 2, ptrInt(0); return c },
 			want:       good,
 			wantFactor: "precipitation",
 		},
 		{
 			// The same amount reads worse once it is more likely to actually happen.
 			name:       "2mm/h at 70 percent is critical",
-			with:       func(c conditions) conditions { c.precipitation, c.precipitationProbability = 2, 70; return c },
+			with:       func(c conditions) conditions { c.precipitation, c.precipitationProbability = 2, ptrInt(70); return c },
 			want:       critical,
 			wantFactor: "precipitation",
 		},
@@ -390,7 +390,7 @@ func TestScoreVFR_Calibration(t *testing.T) {
 			// No wall on precipitation: an unlikely deluge is not a decision worth
 			// shipping, so the severity stops at critical instead of forcing a no-go.
 			name: "20mm/h at 100 percent is critical, not a no-go",
-			with: func(c conditions) conditions { c.precipitation, c.precipitationProbability = 20, 100; return c },
+			with: func(c conditions) conditions { c.precipitation, c.precipitationProbability = 20, ptrInt(100); return c },
 			want: critical,
 		},
 		{
@@ -639,7 +639,7 @@ func TestScoreVFR_BreakdownExplainsTheRating(t *testing.T) {
 // against, so this doubles as the one real-world case in the suite.
 func TestScoreVFR_BreakdownCarriesTheScale(t *testing.T) {
 	c := scoringConditions(t)
-	c.precipitation, c.precipitationProbability = 3.2, 88
+	c.precipitation, c.precipitationProbability = 3.2, ptrInt(88)
 
 	rating, _, factors, _ := scoreVFR(c)
 
