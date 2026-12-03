@@ -124,17 +124,6 @@ func TestGoldenFixture_ProcessesToKnownValues(t *testing.T) {
 		}
 	})
 
-	t.Run("visibility is converted to km", func(t *testing.T) {
-		// Upstream reports 28400 m for this hour.
-		vis := got.CloudData[0].Visibility
-		if vis == nil {
-			t.Fatal("Visibility is nil, want 28.4")
-		}
-		if *vis != 28.4 {
-			t.Errorf("Visibility = %v km, want 28.4", *vis)
-		}
-	})
-
 	t.Run("cloud layers use geopotential height in feet", func(t *testing.T) {
 		layers := got.CloudData[0].CloudLayers
 		// Six pressure levels report non-zero coverage for this hour; levels at 0% are
@@ -188,9 +177,8 @@ func TestGoldenFixture_ProcessesToKnownValues(t *testing.T) {
 	})
 
 	t.Run("vfr rating and night suffix", func(t *testing.T) {
-		// Midday, CAVOK-ish: no ceiling, 42.78 km visibility, no precipitation, 5.3 kn of
-		// wind. The 42.78 km visibility is above the perfect threshold, so it drops out of
-		// the breakdown; wind and the 4.54 kn crosswind are both merely good, and a 31.9 C
+		// Midday: no ceiling, no precipitation, 5.3 kn of wind. Wind and the 4.54 kn
+		// crosswind are both merely good, and a 31.9 C
 		// afternoon alone is difficult, which is what the hour rates. The exact breakdown
 		// comes from vfrLimits and moves when the table is retuned; what this pins is that
 		// the whole path from fixture to rating still works.
@@ -200,9 +188,6 @@ func TestGoldenFixture_ProcessesToKnownValues(t *testing.T) {
 		}
 		if midday.Rating != difficult.String() {
 			t.Errorf("Rating = %q, want %q", midday.Rating, difficult.String())
-		}
-		if !midday.VisibilityKnown {
-			t.Error("VisibilityKnown = false, want true — the fixture has visibility for this hour")
 		}
 		if midday.WeatherCode != "0" {
 			t.Errorf("WeatherCode = %q, want \"0\" with no suffix at midday", midday.WeatherCode)

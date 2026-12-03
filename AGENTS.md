@@ -43,7 +43,7 @@ See `internal/server/AGENTS.md` for the backend (server.go, airports.go, tiles.g
 
 ## Units & conventions
 
-Heights in feet, wind in knots, visibility converted to km, cloud base in flight levels. Y-axes: cloud chart 200–12,000 ft log, wind chart 20–10,000 ft log.
+Heights in feet, wind in knots, cloud base in flight levels. Visibility is not forecast or scored. Y-axes: cloud chart 200–12,000 ft log, wind chart 20–10,000 ft log.
 
 ## Verification
 

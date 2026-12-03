@@ -103,7 +103,6 @@ type TemperaturePoint struct {
 type CloudPoint struct {
 	Time        string       `json:"time"`
 	CloudLayers []CloudLayer `json:"cloud_layers"`
-	Visibility  *float64     `json:"visibility"`
 	Base        *int         `json:"base"`
 }
 
@@ -139,9 +138,6 @@ type VfrPoint struct {
 	// rather than a rating.
 	Rating      string `json:"rating"`
 	WeatherCode string `json:"weather_code"`
-	// VisibilityKnown is false when the model had no visibility for this hour. Rating is
-	// then computed from the remaining factors and the frontend marks it as an estimate.
-	VisibilityKnown bool `json:"visibility_known"`
 	// Factors explains the rating: one entry per factor that scored worse than perfect,
 	// worst first. An hour with nothing against it carries none, so a clear forecast adds
 	// nothing to the payload. Every factor that reached the worst band is included, even

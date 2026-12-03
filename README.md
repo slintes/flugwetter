@@ -13,11 +13,15 @@ All four share one time axis and pan and zoom together.
 | Chart | Shows |
 |---|---|
 | **VFR rating** | A five-band rating per hour — perfect, good, difficult, critical or no-go — with a weather icon. The headline. |
-| **Clouds & visibility** | Cloud layers by height with coverage, cloud base as a flight level, visibility in km. |
+| **Clouds** | Cloud layers by height with coverage and cloud base as a flight level. |
 | **Wind** | Wind barbs by altitude, plus 10m speed, gusts and the crosswind component. |
 | **Temperature** | Temperature, dew point, and precipitation with probability-scaled bars. |
 
-Each factor — cloud base, visibility, total wind, crosswind, precipitation, heat and
+**Visibility is not forecast or included in the VFR rating.** Fog and poor visibility can
+make an otherwise favourable rating unsafe. Check current observations and aviation forecasts
+before flying. DWD discontinued the ICON visibility parameter in its open data.
+
+Each factor — cloud base, total wind, crosswind, precipitation, heat and
 daylight — is judged on its own curve: perfect, good, difficult, critical, or past a hard
 limit into no-go. The hour's rating is simply the worst band any single factor reaches, a
 weakest-link read rather than a sum, so one critical crosswind rates exactly as badly as it

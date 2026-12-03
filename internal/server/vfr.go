@@ -63,7 +63,7 @@ type factor struct {
 	unit string
 
 	// value extracts this factor's input for one hour. ok=false skips the factor
-	// entirely, because the data is missing -- visibility beyond the model horizon.
+	// entirely, because the data is missing.
 	value func(c conditions) (v float64, ok bool)
 
 	// curve is ordered from perfect to worst. Whether the factor gets worse as its value
@@ -159,10 +159,9 @@ type conditions struct {
 	time     time.Time
 	daylight *SunriseSunsetResponse
 
-	cloudBaseFL  *int // flight levels, i.e. feet/100
-	windSpeed    float64
-	crosswind    float64
-	visibilityKM *float64
+	cloudBaseFL *int // flight levels, i.e. feet/100
+	windSpeed   float64
+	crosswind   float64
 
 	temperature              float64
 	precipitation            float64
@@ -201,29 +200,6 @@ var vfrLimits = []factor{
 			{good, 20},
 			{difficult, 15},
 			{critical, 10},
-		},
-		wall: true,
-	},
-	{
-		// Open-Meteo drops visibility beyond the ICON-EU horizon, which is the tail of
-		// every forecast. Those hours are scored on everything else and flagged as
-		// estimates rather than being penalised for the gap.
-		//
-		// The model's own visibility already carries the effect of rain and mist, so this
-		// factor is doing more work than its single number suggests.
-		name: "visibility",
-		unit: "km",
-		value: func(c conditions) (float64, bool) {
-			if c.visibilityKM == nil {
-				return 0, false
-			}
-			return *c.visibilityKM, true
-		},
-		curve: []anchor{
-			{perfect, 30},
-			{good, 20},
-			{difficult, 10},
-			{critical, 5},
 		},
 		wall: true,
 	},
@@ -392,7 +368,7 @@ func (f factor) evaluate(v float64) (sev severity, isNoGo bool) {
 //
 // rating is the worst severity reached by any factor -- perfect unless something drags it
 // down. known is false only when the hour could not be scored at all: a nil daylight
-// window means there is no way to tell a CAVOK afternoon from the middle of the night, so
+// window means there is no way to tell a clear afternoon from the middle of the night, so
 // the frontend shows "no data" rather than a misleading rating.
 //
 // factors lists every factor that reached worse than perfect, worst first, and is what the
@@ -400,14 +376,10 @@ func (f factor) evaluate(v float64) (sev severity, isNoGo bool) {
 // whether an earlier one already reached no-go: two factors can both be past their wall in
 // the same hour, and both are the reason, not whichever happened to come first in the
 // table.
-//
-// visibilityKnown reports whether the model supplied a visibility for this hour. Those
-// hours are still scored on the remaining factors; the caller presents them as estimates.
-func scoreVFR(c conditions) (rating severity, known bool, factors []VfrFactor, visibilityKnown bool) {
+func scoreVFR(c conditions) (rating severity, known bool, factors []VfrFactor) {
 	if c.daylight == nil {
-		return perfect, false, nil, false
+		return perfect, false, nil
 	}
-	visibilityKnown = c.visibilityKM != nil
 
 	slog.Debug("scoring vfr rating", "hour", c.time.Format(time.RFC822))
 
@@ -451,13 +423,13 @@ func scoreVFR(c conditions) (rating severity, known bool, factors []VfrFactor, v
 	}
 
 	// Worst first, so the tooltip leads with the reason that dominates the rating. Ties
-	// keep table order, which already puts cloud base and visibility ahead of the rest.
+	// keep table order, which puts cloud base ahead of the other factors.
 	sort.SliceStable(collected, func(i, j int) bool { return collected[i].sev > collected[j].sev })
 	for _, r := range collected {
 		factors = append(factors, r.factor)
 	}
 
-	return rating, true, factors, visibilityKnown
+	return rating, true, factors
 }
 
 // init rejects a malformed vfrLimits at startup, the same way a malformed airports.json

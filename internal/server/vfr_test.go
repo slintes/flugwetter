@@ -6,12 +6,8 @@ import (
 	"time"
 )
 
-// scoringConditions is the baseline hour: midday, no cloud, calm, dry, mild, 60km
-// visibility. It rates perfect, so any case below isolates one factor by changing one
-// field.
-//
-// 60km rather than 40: the table's perfect limit for visibility is 50, so a 40km baseline
-// would quietly mark every case in this file good and stop isolating anything.
+// scoringConditions is the baseline hour: midday, no cloud, calm, dry and mild.
+// It rates perfect, so each case can isolate a factor by changing one field.
 func scoringConditions(t *testing.T) conditions {
 	t.Helper()
 
@@ -20,10 +16,9 @@ func scoringConditions(t *testing.T) conditions {
 		t.Fatalf("bad fixture time: %v", err)
 	}
 	return conditions{
-		time:         ts,
-		daylight:     testDayLight(t),
-		visibilityKM: ptrFloat(60),
-		temperature:  18,
+		time:        ts,
+		daylight:    testDayLight(t),
+		temperature: 18,
 	}
 }
 
@@ -145,7 +140,7 @@ func TestScaleWeight(t *testing.T) {
 
 // An unknown probability is not a low one. Discounting a factor because the data is missing
 // would understate exactly the hours nothing is known about -- the same principle that keeps
-// a missing visibility from scoring as a clear one.
+// missing data from scoring as a clear condition.
 func TestFactorEffectiveValue_MissingDataDoesNotDiscount(t *testing.T) {
 	f := factor{
 		name:  "test",
@@ -311,7 +306,7 @@ func TestScoreVFR_TheLastLimitScoresRatherThanEndsTheHour(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rating, _, factors, _ := scoreVFR(tc.with(scoringConditions(t)))
+			rating, _, factors := scoreVFR(tc.with(scoringConditions(t)))
 
 			if rating != tc.want {
 				t.Errorf("rating = %s, want %s", rating, tc.want)
@@ -347,12 +342,6 @@ func TestScoreVFR_Calibration(t *testing.T) {
 			with:       func(c conditions) conditions { c.cloudBaseFL = ptrInt(25); return c },
 			want:       good,
 			wantFactor: "cloud base",
-		},
-		{
-			name:       "12km of visibility is difficult",
-			with:       func(c conditions) conditions { c.visibilityKM = ptrFloat(12); return c },
-			want:       difficult,
-			wantFactor: "visibility",
 		},
 		{
 			name:       "18kn of wind is difficult",
@@ -411,23 +400,22 @@ func TestScoreVFR_Calibration(t *testing.T) {
 		{
 			// Nothing here is past a wall; the hour rates on its worst factor alone, not an
 			// accumulation of the others. Three factors sit exactly at their good anchor;
-			// visibility alone reaches critical, and that is what the hour rates.
+			// crosswind alone reaches critical, and that is what the hour rates.
 			name: "a multi-factor hour rates its single worst factor, not an accumulation",
 			with: func(c conditions) conditions {
-				c.cloudBaseFL = ptrInt(25)   // good
-				c.windSpeed = 10             // good
-				c.crosswind = 5              // good
-				c.visibilityKM = ptrFloat(5) // critical
+				c.cloudBaseFL = ptrInt(25) // good
+				c.windSpeed = 10           // good
+				c.crosswind = 14           // critical
 				return c
 			},
 			want:       critical,
-			wantFactor: "visibility",
+			wantFactor: "crosswind",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rating, _, factors, _ := scoreVFR(tc.with(scoringConditions(t)))
+			rating, _, factors := scoreVFR(tc.with(scoringConditions(t)))
 
 			if rating != tc.want {
 				t.Errorf("rating = %s, want %s", rating, tc.want)
@@ -458,11 +446,6 @@ func TestScoreVFR_NoGos(t *testing.T) {
 			factor: "cloud base",
 		},
 		{
-			name:   "visibility below the limit",
-			with:   func(c conditions) conditions { c.visibilityKM = ptrFloat(3); return c },
-			factor: "visibility",
-		},
-		{
 			name:   "wind past the limit",
 			with:   func(c conditions) conditions { c.windSpeed = 32; return c },
 			factor: "wind",
@@ -486,7 +469,7 @@ func TestScoreVFR_NoGos(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rating, known, factors, _ := scoreVFR(tc.with(scoringConditions(t)))
+			rating, known, factors := scoreVFR(tc.with(scoringConditions(t)))
 
 			if !known {
 				t.Fatal("known = false, want true -- this hour was scored, just badly")
@@ -518,7 +501,7 @@ func TestScoreVFR_TwoFactorsPastTheirWallAreBothReported(t *testing.T) {
 	c.crosswind = 2    // clear
 	c.temperature = 41 // past the temperature wall
 
-	rating, _, factors, _ := scoreVFR(c)
+	rating, _, factors := scoreVFR(c)
 
 	if rating != noGo {
 		t.Fatalf("rating = %s, want no-go", rating)
@@ -537,64 +520,20 @@ func TestScoreVFR_TwoFactorsPastTheirWallAreBothReported(t *testing.T) {
 	}
 }
 
-// Open-Meteo drops visibility beyond the ICON-EU horizon, which is the tail of every
-// forecast. The regression this guards: nil visibility used to force the rating to
-// "unknown", discarding every other factor for the ~41 tail hours.
-func TestScoreVFR_UnknownVisibilityStillScores(t *testing.T) {
-	c := scoringConditions(t)
-	c.visibilityKM = nil
-	c.cloudBaseFL = ptrInt(25)
-
-	rating, known, factors, visKnown := scoreVFR(c)
-
-	if visKnown {
-		t.Error("visibilityKnown = true, want false when visibility is nil")
-	}
-	if !known {
-		t.Error("known = false, want true -- the hour was still scored on what it had")
-	}
-	if rating != good {
-		t.Errorf("rating = %s, want good (the cloud base factor must still apply)", rating)
-	}
-	if len(factors) != 1 || factors[0].Factor != "cloud base" {
-		t.Errorf("factors = %+v, want just cloud base", factors)
-	}
-}
-
-func TestScoreVFR_KnownVisibility(t *testing.T) {
-	rating, known, factors, visKnown := scoreVFR(scoringConditions(t))
-
-	if !visKnown {
-		t.Error("visibilityKnown = false, want true when visibility is present")
-	}
-	if !known {
-		t.Error("known = false, want true")
-	}
-	if rating != perfect {
-		t.Errorf("rating = %s, want perfect", rating)
-	}
-	if len(factors) != 0 {
-		t.Errorf("factors = %+v, want none on a clear hour", factors)
-	}
-}
-
 // A date resolveDaylight could not look up is absent from its map, so the hour arrives here
-// with a nil window. Scoring it on the remaining factors would report a CAVOK afternoon and
+// with a nil window. Scoring it on the remaining factors would report a clear afternoon and
 // the middle of the night identically, so it must yield "not scored" instead.
 func TestScoreVFR_NoDaylightWindow(t *testing.T) {
 	c := scoringConditions(t)
 	c.daylight = nil
 
-	rating, known, factors, visKnown := scoreVFR(c)
+	rating, known, factors := scoreVFR(c)
 
 	if known {
 		t.Error("known = true, want false without a daylight window")
 	}
 	if rating != perfect {
 		t.Errorf("rating = %s, want its zero value when nothing was scored", rating)
-	}
-	if visKnown {
-		t.Error("visibilityKnown = true, want false when no rating was computed")
 	}
 	if factors != nil {
 		t.Errorf("factors = %+v, want none when no rating was computed", factors)
@@ -610,7 +549,7 @@ func TestScoreVFR_BreakdownExplainsTheRating(t *testing.T) {
 	c.windSpeed = 12   // difficult
 	c.temperature = 26 // good
 
-	rating, _, factors, _ := scoreVFR(c)
+	rating, _, factors := scoreVFR(c)
 
 	if rating != critical {
 		t.Fatalf("rating = %s, want critical", rating)
@@ -641,7 +580,7 @@ func TestScoreVFR_BreakdownCarriesTheScale(t *testing.T) {
 	c := scoringConditions(t)
 	c.precipitation, c.precipitationProbability = 3.2, ptrInt(88)
 
-	rating, _, factors, _ := scoreVFR(c)
+	rating, _, factors := scoreVFR(c)
 
 	if rating != critical {
 		t.Errorf("rating = %s, want critical", rating)
@@ -668,7 +607,7 @@ func TestScoreVFR_UnscaledFactorsCarryNoScale(t *testing.T) {
 	c := scoringConditions(t)
 	c.windSpeed = 12
 
-	_, _, factors, _ := scoreVFR(c)
+	_, _, factors := scoreVFR(c)
 
 	if len(factors) != 1 {
 		t.Fatalf("factors = %+v, want just the wind one", factors)

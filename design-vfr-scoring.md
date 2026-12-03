@@ -1,5 +1,9 @@
 # Design: VFR scoring
 
+> Historical design note: visibility was removed from the current scoring table after DWD
+> discontinued the ICON visibility parameter in its open data. The rating does not assess
+> visibility; historical references below describe the earlier design.
+
 Status: implemented (2026-08-06). Replaces the hand-written penalty ladder that lived in
 `calculateVFRProbability` in `internal/server/weather.go`.
 

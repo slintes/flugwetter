@@ -107,24 +107,23 @@ func getJSON(ctx context.Context, url string) ([]byte, error) {
 // WeatherAPIResponse represents the complete API response from open-meteo
 type WeatherAPIResponse struct {
 	Hourly struct {
-		Time                     []string   `json:"time"`
-		Temperature2m            []float64  `json:"temperature_2m"`
-		DewPoint2m               []float64  `json:"dew_point_2m"`
-		PrecipitationProbability []*int     `json:"precipitation_probability"`
-		CloudCoverLow            []int      `json:"cloud_cover_low"`
-		CloudCover               []int      `json:"cloud_cover"`
-		CloudCoverMid            []int      `json:"cloud_cover_mid"`
-		CloudCoverHigh           []int      `json:"cloud_cover_high"`
-		Precipitation            []float64  `json:"precipitation"`
-		WindSpeed10m             []float64  `json:"wind_speed_10m"`
-		WindDirection10m         []int      `json:"wind_direction_10m"`
-		WindGusts10m             []float64  `json:"wind_gusts_10m"`
-		WindSpeed80m             []float64  `json:"wind_speed_80m"`
-		WindDirection80m         []int      `json:"wind_direction_80m"`
-		Pressure                 []float64  `json:"pressure_msl"`
-		RelativeHumidity2m       []int      `json:"relative_humidity_2m"`
-		Visibility               []*float64 `json:"visibility,omitempty"`
-		WeatherCode              []int      `json:"weather_code,omitempty"`
+		Time                     []string  `json:"time"`
+		Temperature2m            []float64 `json:"temperature_2m"`
+		DewPoint2m               []float64 `json:"dew_point_2m"`
+		PrecipitationProbability []*int    `json:"precipitation_probability"`
+		CloudCoverLow            []int     `json:"cloud_cover_low"`
+		CloudCover               []int     `json:"cloud_cover"`
+		CloudCoverMid            []int     `json:"cloud_cover_mid"`
+		CloudCoverHigh           []int     `json:"cloud_cover_high"`
+		Precipitation            []float64 `json:"precipitation"`
+		WindSpeed10m             []float64 `json:"wind_speed_10m"`
+		WindDirection10m         []int     `json:"wind_direction_10m"`
+		WindGusts10m             []float64 `json:"wind_gusts_10m"`
+		WindSpeed80m             []float64 `json:"wind_speed_80m"`
+		WindDirection80m         []int     `json:"wind_direction_80m"`
+		Pressure                 []float64 `json:"pressure_msl"`
+		RelativeHumidity2m       []int     `json:"relative_humidity_2m"`
+		WeatherCode              []int     `json:"weather_code,omitempty"`
 
 		// hPa-based wind data
 		WindSpeed1000hPa []float64 `json:"wind_speed_1000hPa"`
@@ -227,7 +226,7 @@ var (
 	//
 	// Note the reverse also holds: a variable removed from this query while its field stays
 	// declared makes TestGoldenFixture_EveryHourlyFieldBinds fail, which is the point.
-	apiURLTemplate = "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&hourly=precipitation_probability,pressure_msl,cloud_cover_low,cloud_cover,cloud_cover_mid,cloud_cover_high,temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,weather_code,visibility,wind_speed_10m,wind_speed_80m,wind_direction_10m,wind_direction_80m,wind_gusts_10m,cloud_cover_1000hPa,cloud_cover_975hPa,cloud_cover_950hPa,cloud_cover_925hPa,cloud_cover_900hPa,cloud_cover_850hPa,cloud_cover_800hPa,cloud_cover_700hPa,cloud_cover_600hPa,cloud_cover_500hPa,cloud_cover_400hPa,cloud_cover_300hPa,cloud_cover_200hPa,cloud_cover_250hPa,cloud_cover_150hPa,cloud_cover_100hPa,cloud_cover_70hPa,cloud_cover_50hPa,cloud_cover_30hPa,wind_speed_1000hPa,wind_speed_975hPa,wind_speed_950hPa,wind_speed_925hPa,wind_speed_900hPa,wind_speed_850hPa,wind_speed_800hPa,wind_speed_700hPa,wind_speed_600hPa,wind_direction_600hPa,wind_direction_700hPa,wind_direction_800hPa,wind_direction_850hPa,wind_direction_900hPa,wind_direction_925hPa,wind_direction_950hPa,wind_direction_975hPa,wind_direction_1000hPa,geopotential_height_1000hPa,geopotential_height_975hPa,geopotential_height_950hPa,geopotential_height_925hPa,geopotential_height_900hPa,geopotential_height_850hPa,geopotential_height_800hPa,geopotential_height_700hPa,geopotential_height_600hPa,geopotential_height_500hPa,geopotential_height_400hPa,geopotential_height_300hPa,geopotential_height_250hPa,geopotential_height_200hPa,geopotential_height_150hPa,geopotential_height_100hPa,geopotential_height_70hPa,geopotential_height_50hPa,geopotential_height_30hPa&models=icon_seamless&timezone=GMT&wind_speed_unit=kn"
+	apiURLTemplate = "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&hourly=precipitation_probability,pressure_msl,cloud_cover_low,cloud_cover,cloud_cover_mid,cloud_cover_high,temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_speed_80m,wind_direction_10m,wind_direction_80m,wind_gusts_10m,cloud_cover_1000hPa,cloud_cover_975hPa,cloud_cover_950hPa,cloud_cover_925hPa,cloud_cover_900hPa,cloud_cover_850hPa,cloud_cover_800hPa,cloud_cover_700hPa,cloud_cover_600hPa,cloud_cover_500hPa,cloud_cover_400hPa,cloud_cover_300hPa,cloud_cover_200hPa,cloud_cover_250hPa,cloud_cover_150hPa,cloud_cover_100hPa,cloud_cover_70hPa,cloud_cover_50hPa,cloud_cover_30hPa,wind_speed_1000hPa,wind_speed_975hPa,wind_speed_950hPa,wind_speed_925hPa,wind_speed_900hPa,wind_speed_850hPa,wind_speed_800hPa,wind_speed_700hPa,wind_speed_600hPa,wind_direction_600hPa,wind_direction_700hPa,wind_direction_800hPa,wind_direction_850hPa,wind_direction_900hPa,wind_direction_925hPa,wind_direction_950hPa,wind_direction_975hPa,wind_direction_1000hPa,geopotential_height_1000hPa,geopotential_height_975hPa,geopotential_height_950hPa,geopotential_height_925hPa,geopotential_height_900hPa,geopotential_height_850hPa,geopotential_height_800hPa,geopotential_height_700hPa,geopotential_height_600hPa,geopotential_height_500hPa,geopotential_height_400hPa,geopotential_height_300hPa,geopotential_height_250hPa,geopotential_height_200hPa,geopotential_height_150hPa,geopotential_height_100hPa,geopotential_height_70hPa,geopotential_height_50hPa,geopotential_height_30hPa&models=icon_seamless&timezone=GMT&wind_speed_unit=kn"
 )
 
 // buildAPIURL returns the Open-Meteo query for one airport.
@@ -644,21 +643,11 @@ func processWeatherData(ctx context.Context, apiResponse *WeatherAPIResponse, ai
 		// Add cloud data - process all hPa levels
 		cloudLayers := processCloudLayers(apiResponse, i)
 
-		// Get visibility data if available
-		var visibility *float64 = nil
-		if i < len(apiResponse.Hourly.Visibility) && apiResponse.Hourly.Visibility[i] != nil {
-			// Convert visibility from meters to kilometers
-			v := *apiResponse.Hourly.Visibility[i]
-			v = v / 1000
-			visibility = &v
-		}
-
 		cloudBase := getCloudBase(cloudLayers)
-		// Always include a CloudPoint with visibility data, even if there are no cloud layers
+		// Keep an hour even if there are no cloud layers.
 		processed.CloudData = append(processed.CloudData, CloudPoint{
 			Time:        timeStr,
 			CloudLayers: cloudLayers,
-			Visibility:  visibility,
 			Base:        cloudBase,
 		})
 
@@ -696,19 +685,18 @@ func processWeatherData(ctx context.Context, apiResponse *WeatherAPIResponse, ai
 		// Score the hour against vfrLimits. An unparseable timestamp leaves the hour
 		// unscored ("", "no data") rather than guessing at the daylight window.
 		hourStart, timeErr := hourTime(timeStr)
-		vfrRating, visibilityKnown := perfect, false
+		vfrRating := perfect
 		var known bool
 		var vfrFactors []VfrFactor
 		if timeErr != nil {
 			slog.Error("failed to parse time", "time", timeStr, "error", timeErr)
 		} else {
-			vfrRating, known, vfrFactors, visibilityKnown = scoreVFR(conditions{
+			vfrRating, known, vfrFactors = scoreVFR(conditions{
 				time:                     hourStart,
 				daylight:                 hourDaylight,
 				cloudBaseFL:              cloudBase,
 				windSpeed:                windSpeed10m,
 				crosswind:                crosswind10m,
-				visibilityKM:             visibility,
 				temperature:              tempPoint.Temperature,
 				precipitation:            tempPoint.Precipitation,
 				precipitationProbability: tempPoint.PrecipitationProbability,
@@ -746,12 +734,11 @@ func processWeatherData(ctx context.Context, apiResponse *WeatherAPIResponse, ai
 			}
 		}
 		processed.VfrData = append(processed.VfrData, VfrPoint{
-			Time:            timeStr,
-			Rating:          vfrRatingStr,
-			WeatherCode:     processWeatherCode,
-			VisibilityKnown: visibilityKnown,
-			Factors:         vfrFactors,
-			GustWarning:     gustWarn,
+			Time:        timeStr,
+			Rating:      vfrRatingStr,
+			WeatherCode: processWeatherCode,
+			Factors:     vfrFactors,
+			GustWarning: gustWarn,
 		})
 
 	}

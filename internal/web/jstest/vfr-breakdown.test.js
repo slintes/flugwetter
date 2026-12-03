@@ -46,10 +46,10 @@ test('factors are listed in the order the backend sent them', () => {
 test('a no-go factor reads like any other', () => {
     const lines = formatBreakdown({
         rating: 'no-go',
-        factors: [{ factor: 'visibility', value: 3.2, unit: 'km', severity: 'no-go' }],
+        factors: [{ factor: 'wind', value: 32, unit: 'kn', severity: 'no-go' }],
     });
 
-    assert.deepEqual(lines, ['visibility 3.2 km — no-go']);
+    assert.deepEqual(lines, ['wind 32 kn — no-go']);
 });
 
 // Two factors can each be past their own wall in the same hour, and both are the reason --

@@ -194,6 +194,10 @@ Chart.register({
             return;
         }
 
+        if (chart.canvas.id === 'cloudChart') {
+            chart.options.layout.padding.right = widths.right;
+        }
+
         const showTitles = !isNarrowViewport();
         Object.entries(chart.options.scales || {}).forEach(([id, scale]) => {
             if (id !== 'x' && scale.title) {
@@ -260,21 +264,15 @@ Chart.register({
 // legibility on the white chart card, just keyed by severity string instead of a numeric
 // threshold. Dark text on the yellow `difficult` badge for contrast; white everywhere else.
 //
-// Letters follow GAFOR area-forecast usage (open/marginal/closed), extended to the two
-// extra bands this table has: C(AVOK) above open, D(ifficult) between open and marginal.
+// Letters loosely follow GAFOR (open/marginal/closed), with P(erfect) and D(ifficult)
+// for the extra bands. P does not imply CAVOK: visibility is not assessed.
 const RATING_STYLE = {
-    perfect:    { letter: 'C', fill: '#1d4ed8', text: '#ffffff' },
+    perfect:    { letter: 'P', fill: '#1d4ed8', text: '#ffffff' },
     good:       { letter: 'O', fill: '#15803d', text: '#ffffff' },
     difficult:  { letter: 'D', fill: '#fab005', text: '#1f2937' },
     critical:   { letter: 'M', fill: '#f97316', text: '#ffffff' },
     'no-go':    { letter: 'X', fill: '#dc2626', text: '#ffffff' },
 };
-// An hour whose visibility the model dropped (typically the forecast tail) still gets a
-// rating, but it should not look as confident as one that is -- so it is drawn in this
-// neutral grey instead of its severity color, same letter, same size.
-const ESTIMATE_FILL = '#9ca3af';
-const ESTIMATE_TEXT = '#ffffff';
-
 // shadeColor darkens (negative amt) or lightens (positive) a "#rrggbb" color, for the
 // badge's edge -- a stroke a shade darker than its own fill, rather than a fixed grey that
 // would read as mismatched against five different hues.
@@ -410,14 +408,7 @@ Chart.register({
                             const xPos = chart.scales.x.getPixelForValue(point.x);
                             const yPos = chartArea.top + (chartArea.bottom - chartArea.top) * VFR_BADGE_Y_FRACTION;
                             
-                            // Three presentations, in order of precedence:
-                            //   no rating      no score at all -> grey dash, no badge: a
-                            //                  colored one would claim a verdict that was
-                            //                  never reached
-                            //   visibility     unknown (model dropped it, typically the
-                            //                  forecast tail) -> the real letter, but in
-                            //                  neutral grey rather than its severity color
-                            //   otherwise      the badge in its severity's color
+                            // No score gets a grey dash; otherwise use the severity color.
                             if (!point.rating) {
                                 ctx.fillStyle = '#999';
                                 ctx.font = metrics.font;
@@ -426,13 +417,8 @@ Chart.register({
                                 ctx.fillText('–', xPos, yPos);
                             } else {
                                 const style = RATING_STYLE[point.rating] || { letter: '?', fill: '#999', text: '#fff' };
-                                if (point.visibilityKnown === false) {
-                                    drawBadge(ctx, xPos, yPos, metrics.badge,
-                                        ESTIMATE_FILL, ESTIMATE_TEXT, style.letter);
-                                } else {
-                                    drawBadge(ctx, xPos, yPos, metrics.badge,
-                                        style.fill, style.text, style.letter);
-                                }
+                                drawBadge(ctx, xPos, yPos, metrics.badge,
+                                    style.fill, style.text, style.letter);
                                 if (point.gustWarning) {
                                     drawGustWarningMark(ctx, xPos, yPos, metrics.badge);
                                 }

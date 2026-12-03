@@ -316,16 +316,6 @@ export function initializeCharts() {
                 pointRadius: 0, // Hide points, we'll show symbols instead
                 yAxisID: 'y'
             }, {
-                type: 'line',
-                label: 'Visibility (km)',
-                data: [],
-                borderColor: '#e17055',
-                backgroundColor: 'rgba(225, 112, 85, 0.1)',
-                borderWidth: 3,
-                fill: false,
-                tension: 0.4,
-                yAxisID: 'y1'
-            }, {
                 label: 'Cloud Base',
                 data: [],
                 backgroundColor: 'transparent',
@@ -339,11 +329,10 @@ export function initializeCharts() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            // Reserve the right axis width to align with the other charts.
+            layout: { padding: { right: AXIS_WIDTHS_WIDE.right } },
             interaction: {
                 intersect: false,
-                // 'Cloud Layers' holds one point per level per hour, the line series one
-                // per hour, so index-based correlation reads the wrong time. See the
-                // timeNearest registration above.
                 mode: 'timeNearest'
             },
             events: ['mousedown', 'mousemove', 'mouseup', 'click', 'mouseover', 'mouseout', 'wheel'],
@@ -365,27 +354,6 @@ export function initializeCharts() {
                     ticks: {
                         callback: function(value) {
                             return value + 'ft';
-                        }
-                    }
-                },
-                y1: {
-                    type: 'linear',
-                    display: true,
-                    position: 'right',
-                    min: 0,
-                    max: 80, // Maximum visibility
-                    afterFit: pinAxisWidth('right'),
-                    grid: {
-                        drawOnChartArea: false, // Don't draw grid lines for second axis
-                    },
-                    title: {
-                        display: true,
-                        text: 'Visibility (km)',
-                        font: { size: 14, weight: 'bold' }
-                    },
-                    ticks: {
-                        callback: function(value) {
-                            return value + ' km';
                         }
                     }
                 },
@@ -413,12 +381,6 @@ export function initializeCharts() {
                 },
                 tooltip: tooltipOptions({
                     callbacks: {
-                        // One row per dataset, each reporting its own series.
-                        //
-                        // Visibility used to be appended to the cloud row, which read fine
-                        // until an hour had no cloud at all: with no cloud point there was
-                        // no row to append it to, and the tooltip came up empty on exactly
-                        // the clear hours where visibility is the only thing left to check.
                         label: function(context) {
                             const point = context.raw;
                             switch (context.dataset.label) {
@@ -454,8 +416,6 @@ export function initializeCharts() {
                                     }
                                     return lines;
                                 }
-                                case 'Visibility (km)':
-                                    return `Visibility: ${point.y.toFixed(1)} km`;
                                 default:
                                     // Cloud base carries its own label on the chart, drawn
                                     // and colour-coded by the cloudSymbols plugin.

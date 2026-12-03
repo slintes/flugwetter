@@ -121,11 +121,6 @@ func hourlyFixture(times []string) *WeatherAPIResponse {
 	n := len(times)
 	zerosF := make([]float64, n)
 	zerosI := make([]int, n)
-	visibility := make([]*float64, n)
-	for i := range visibility {
-		visibility[i] = ptrFloat(30000)
-	}
-
 	r := &WeatherAPIResponse{}
 	r.Hourly.Time = times
 	r.Hourly.Temperature2m = zerosF
@@ -136,7 +131,6 @@ func hourlyFixture(times []string) *WeatherAPIResponse {
 		r.Hourly.PrecipitationProbability[i] = ptrInt(0)
 	}
 	r.Hourly.WeatherCode = zerosI
-	r.Hourly.Visibility = visibility
 	r.Hourly.WindSpeed10m = zerosF
 	r.Hourly.WindGusts10m = zerosF
 	r.Hourly.WindDirection10m = zerosI
@@ -181,6 +175,21 @@ func TestProcessWeatherData_MissingPrecipitationProbability(t *testing.T) {
 	}
 	if rain[0].Scale != nil || rain[3].Scale != nil || rain[0].Severity != rain[2].Severity || rain[3].Severity != rain[2].Severity {
 		t.Errorf("unknown probability must use full precipitation without a scale: %+v", rain)
+	}
+}
+
+func TestForecastOmitsVisibility(t *testing.T) {
+	stubDayLight(t)
+	got := processWeatherData(context.Background(), hourlyFixture([]string{"2026-08-03T10:00"}), testAirport)
+	wire, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), `"visibility`) {
+		t.Errorf("forecast unexpectedly reports visibility: %s", wire)
+	}
+	if strings.Contains(apiURLTemplate, ",visibility,") {
+		t.Error("upstream request still asks for visibility")
 	}
 }
 
@@ -322,8 +331,7 @@ func TestProcessWeatherData_ScaledFactorReachesTheWireFormat(t *testing.T) {
 	if len(got.VfrData) != 1 {
 		t.Fatalf("len(VfrData) = %d, want 1", len(got.VfrData))
 	}
-	// The fixture's other fields are not all free -- its visibility is merely good, not
-	// perfect -- so pick the factor under test out rather than assuming it is alone.
+	// Pick the factor under test out rather than assuming it is alone.
 	var rain *VfrFactor
 	for i, f := range got.VfrData[0].Factors {
 		if f.Factor == "precipitation" {
@@ -369,9 +377,6 @@ func TestProcessWeatherData_UnparseableHourIsNotScored(t *testing.T) {
 	}
 	if got.VfrData[0].Rating != "" {
 		t.Errorf("Rating = %q, want empty for an unscoreable hour", got.VfrData[0].Rating)
-	}
-	if got.VfrData[0].VisibilityKnown {
-		t.Error("VisibilityKnown = true, want false when no score was computed")
 	}
 }
 

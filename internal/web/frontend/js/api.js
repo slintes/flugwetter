@@ -205,9 +205,8 @@ export function updateCharts(data) {
     
     charts.temperature.update();
     
-    // Update cloud chart with scatter data and visibility data
+    // Update cloud chart with scatter and cloud-base data.
     const scatterData = [];
-    const visibilityData = [];
     const cloudBaseData = [];
 
     data.cloud_data.forEach(timePoint => {
@@ -224,16 +223,6 @@ export function updateCharts(data) {
             });
         }
 
-        // The visibility is already in kilometers.
-        // `null` means the model had no value; 0 means dense fog. Both are falsy, so a
-        // truthiness test here silently dropped the worst weather in the forecast.
-        if (timePoint.visibility != null) {
-            visibilityData.push({
-                x: timeValue,
-                y: timePoint.visibility
-            });
-        }
-
         // The cloud base, as a flight level. Same trap: FL0 is a ceiling below 100ft,
         // not a missing reading.
         if (timePoint.base != null) {
@@ -245,8 +234,7 @@ export function updateCharts(data) {
     });
     
     charts.cloud.data.datasets[0].data = scatterData;
-    charts.cloud.data.datasets[1].data = visibilityData;
-    charts.cloud.data.datasets[2].data = cloudBaseData;
+    charts.cloud.data.datasets[1].data = cloudBaseData;
     charts.cloud.update();
 
     // Update wind chart with scatter data
@@ -318,7 +306,6 @@ export function updateCharts(data) {
                 y: 1 - VFR_BADGE_Y_FRACTION,
                 rating: timePoint.rating, // "" => not scored at all
                 weatherCode: timePoint.weather_code, // Include weather code for icon display
-                visibilityKnown: timePoint.visibility_known, // false => rating is an estimate
                 factors: timePoint.factors, // every factor worse than perfect, worst first
                 // Absolute gust readings, independent of the rating -- see gustWarning in
                 // internal/server/weather.go. null when neither reading crossed its line.
